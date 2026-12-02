@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sistem Antrean Klinik</title>
+<style>
+:root{--primary:#249106;--primary-dark:#0a8c19;--bg:#f3f8fa;--text:#18323a;--muted:#657b83;--line:#dce8eb;--white:#fff;--green:#16834a;--orange:#b86a0b;--red:#b42332}
+*{box-sizing:border-box}body{margin:0;font-family:Arial,Helvetica,sans-serif;background:var(--bg);color:var(--text)}
+header{background:linear-gradient(120deg,#0a8c08,#0e9aa5);color:white;padding:26px 18px}header .wrap{max-width:1100px;margin:auto}header h1{margin:0 0 7px;font-size:clamp(24px,4vw,34px)}header p{margin:0;opacity:.92}
+main{max-width:1100px;margin:24px auto;padding:0 16px}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:18px}.stat,.panel{background:white;border:1px solid var(--line);border-radius:15px;box-shadow:0 4px 16px #173c4510}.stat{padding:18px}.stat span{display:block;color:var(--muted);font-size:14px;margin-bottom:8px}.stat strong{font-size:30px}
+.columns{display:grid;grid-template-columns:350px 1fr;gap:18px}.panel{padding:20px}.panel h2{font-size:20px;margin:0 0 16px}.field{margin-bottom:14px}.field label{display:block;font-size:14px;font-weight:700;margin-bottom:7px}.field input,.field select{width:100%;padding:12px;border:1px solid #cbdde1;border-radius:9px;font-size:15px;background:white;color:var(--text)}.field input:focus,.field select:focus{outline:2px solid #8bd0d5;border-color:var(--primary)}
+button{border:0;border-radius:9px;padding:11px 14px;font-size:14px;font-weight:700;cursor:pointer;transition:.15s}button:hover{filter:brightness(.96)}button:disabled{opacity:.45;cursor:not-allowed}.primary{background:var(--primary);color:white}.secondary{background:#e9f4f5;color:var(--primary-dark)}.success{background:#e7f5ec;color:var(--green)}.danger{background:#fff0f1;color:var(--red)}.full{width:100%}.actions{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:16px}.current{background:#eaf7f8;border:1px solid #c4e6e9;border-radius:12px;padding:15px;margin-bottom:16px}.current small{color:var(--muted)}.current .number{font-size:34px;font-weight:800;color:var(--primary);margin:5px 0}.current p{margin:5px 0 0}
+.table-wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;min-width:520px}th,td{text-align:left;padding:12px 10px;border-bottom:1px solid var(--line);font-size:14px}th{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.04em}tbody tr:last-child td{border-bottom:0}.badge{display:inline-block;padding:5px 9px;border-radius:20px;font-size:12px;font-weight:700}.waiting{background:#fff3d9;color:#9a5b00}.called{background:#dff3f6;color:#06636d}.done{background:#e3f4e8;color:#167342}.empty{text-align:center;color:var(--muted);padding:30px 10px}.bottom{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:15px;color:var(--muted);font-size:13px}.notice{margin-top:16px;color:var(--muted);font-size:12px;line-height:1.5}.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#17323a;color:white;padding:12px 18px;border-radius:10px;box-shadow:0 5px 20px #0002;display:none;z-index:5}
+@media(max-width:800px){.columns{grid-template-columns:1fr}.stats{gap:8px}.stat{padding:13px}.stat strong{font-size:25px}.panel{padding:16px}}
+@media(max-width:420px){.stats{grid-template-columns:1fr}.stat{display:flex;justify-content:space-between;align-items:center}.stat span{margin:0}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><h1>🏥 Sistem Antrean Klinik</h1><p>Pengelolaan pendaftaran dan antrean pasien secara sederhana</p></div></header>
+<main>
+  <section class="stats" aria-label="Ringkasan antrean">
+    <div class="stat"><span>Menunggu</span><strong id="waitingCount">0</strong></div>
+    <div class="stat"><span>Dipanggil</span><strong id="calledCount">0</strong></div>
+    <div class="stat"><span>Selesai</span><strong id="doneCount">0</strong></div>
+  </section>
+  <div class="columns">
+    <section class="panel">
+      <h2>📝 Pendaftaran Pasien</h2>
+      <form id="patientForm">
+        <div class="field"><label for="patientName">Nama pasien</label><input id="patientName" type="text" maxlength="70" placeholder="Masukkan nama pasien" required></div>
+        <div class="field"><label for="service">Poli / layanan</label><select id="service" required><option value="">Pilih layanan</option><option>Poli Umum</option><option>Poli Gigi</option><option>Poli Anak</option><option>Poli KIA</option></select></div>
+        <button class="primary full" type="submit">+ Daftarkan & Ambil Nomor</button>
+      </form>
+      <p class="notice">Nomor antrean dibuat otomatis sesuai layanan. Gunakan data pasien fiktif untuk tugas dan demonstrasi.</p>
+    </section>
+    <section class="panel">
+      <h2>📋 Pengelolaan Antrean</h2>
+      <div class="current" aria-live="polite"><small>Antrean yang sedang dipanggil</small><div class="number" id="currentNumber">—</div><p id="currentPatient">Belum ada pasien yang dipanggil</p></div>
+      <div class="actions"><button class="primary" id="callNext">Panggil Berikutnya</button><button class="success" id="finishCurrent" disabled>Tandai Selesai</button><button class="secondary" id="refreshButton">Perbarui Tampilan</button></div>
+      <div class="table-wrap"><table><thead><tr><th>No.</th><th>Nama</th><th>Layanan</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="queueRows"></tbody></table></div>
+      <div class="bottom"><span id="queueInfo">0 pasien terdaftar</span><button class="danger" id="resetButton">Reset Antrean Hari Ini</button></div>
+    </section>
+  </div>
+</main>
+<div class="toast" id="toast" role="status"></div>
+<script>
+// Prototype sederhana: data tersimpan di localStorage browser ini.
+const STORAGE_KEY = 'prototype_antrean_klinik_v1';
+let patients = loadPatients();
+let currentId = patients.find(p=>p.status==='Dipanggil')?.id || null;
+let toastTimer;
+
+function loadPatients(){
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; }
+  catch(error){ return []; }
+}
+function savePatients(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(patients)); }
+function nextNumber(service){
+  const prefix = service === 'Poli Gigi' ? 'G' : service === 'Poli Anak' ? 'A' : service === 'Poli KIA' ? 'K' : 'U';
+  const today = new Date().toISOString().slice(0,10);
+  const count = patients.filter(p=>p.date===today && p.service===service).length + 1;
+  return prefix + String(count).padStart(3,'0');
+}
+function today(){ const d=new Date(); const y=d.getFullYear(); const m=String(d.getMonth()+1).padStart(2,'0'); const day=String(d.getDate()).padStart(2,'0'); return `${y}-${m}-${day}`; }
+function showToast(message){
+  const el=document.getElementById('toast'); el.textContent=message; el.style.display='block';
+  clearTimeout(toastTimer); toastTimer=setTimeout(()=>el.style.display='none',2500);
+}
+function statusClass(status){ return status==='Menunggu'?'waiting':status==='Dipanggil'?'called':'done'; }
+function render(){
+  const waiting=patients.filter(p=>p.status==='Menunggu').length;
+  const called=patients.filter(p=>p.status==='Dipanggil').length;
+  const done=patients.filter(p=>p.status==='Selesai').length;
+  document.getElementById('waitingCount').textContent=waiting;
+  document.getElementById('calledCount').textContent=called;
+  document.getElementById('doneCount').textContent=done;
+  const current=patients.find(p=>p.id===currentId && p.status==='Dipanggil');
+  document.getElementById('currentNumber').textContent=current?current.number:'—';
+  document.getElementById('currentPatient').textContent=current?current.name+' • '+current.service:'Belum ada pasien yang dipanggil';
+  document.getElementById('finishCurrent').disabled=!current;
+  const rows=document.getElementById('queueRows'); rows.innerHTML='';
+  if(!patients.length){ rows.innerHTML='<tr><td colspan="5" class="empty">Belum ada pasien terdaftar.</td></tr>'; }
+  [...patients].sort((a,b)=>a.createdAt-b.createdAt).forEach(p=>{
+    const tr=document.createElement('tr');
+    const values=[p.number,p.name,p.service];
+    values.forEach(value=>{const td=document.createElement('td');td.textContent=value;tr.appendChild(td);});
+    const statusTd=document.createElement('td'); const badge=document.createElement('span');badge.className='badge '+statusClass(p.status);badge.textContent=p.status;statusTd.appendChild(badge);tr.appendChild(statusTd);
+    const actionTd=document.createElement('td');
+    if(p.status==='Menunggu'){
+      const btn=document.createElement('button');btn.className='secondary';btn.textContent='Panggil';btn.onclick=()=>callPatient(p.id);actionTd.appendChild(btn);
+    } else if(p.status==='Dipanggil'){
+      const btn=document.createElement('button');btn.className='success';btn.textContent='Selesai';btn.onclick=()=>finishPatient(p.id);actionTd.appendChild(btn);
+    } else { actionTd.textContent='—'; }
+    tr.appendChild(actionTd); rows.appendChild(tr);
+  });
+  document.getElementById('queueInfo').textContent=patients.length+' pasien terdaftar';
+}
+document.getElementById('patientForm').addEventListener('submit',function(e){
+  e.preventDefault();
+  const name=document.getElementById('patientName').value.trim();
+  const service=document.getElementById('service').value;
+  if(!name||!service){showToast('Lengkapi nama dan layanan pasien.');return;}
+  const patient={id:Date.now().toString()+Math.random().toString(16).slice(2),name,service,number:nextNumber(service),status:'Menunggu',date:today(),createdAt:Date.now()};
+  patients.push(patient);savePatients();render();this.reset();showToast('Pasien terdaftar dengan nomor '+patient.number+'.');
+});
+function callPatient(id){
+  const current=patients.find(p=>p.status==='Dipanggil');
+  if(current){currentId=current.id;showToast('Selesaikan antrean '+current.number+' terlebih dahulu.');return;}
+  const patient=patients.find(p=>p.id===id && p.status==='Menunggu');
+  if(!patient){showToast('Antrean tidak ditemukan.');return;}
+  patient.status='Dipanggil';currentId=patient.id;savePatients();render();showToast('Memanggil nomor '+patient.number+'.');
+}
+document.getElementById('callNext').addEventListener('click',()=>{
+  const current=patients.find(p=>p.status==='Dipanggil');
+  if(current){currentId=current.id;render();showToast('Selesaikan antrean '+current.number+' terlebih dahulu.');return;}
+  const next=patients.find(p=>p.status==='Menunggu');
+  if(!next){showToast('Tidak ada pasien yang menunggu.');return;}
+  callPatient(next.id);
+});
+function finishPatient(id){
+  const patient=patients.find(p=>p.id===id && p.status==='Dipanggil');
+  if(!patient)return;
+  patient.status='Selesai';if(currentId===id)currentId=null;savePatients();render();showToast('Antrean '+patient.number+' selesai.');
+}
+document.getElementById('finishCurrent').addEventListener('click',()=>{if(currentId)finishPatient(currentId);});
+document.getElementById('refreshButton').addEventListener('click',()=>{patients=loadPatients();render();showToast('Tampilan diperbarui.');});
+document.getElementById('resetButton').addEventListener('click',()=>{
+  if(!patients.length){showToast('Belum ada data antrean.');return;}
+  if(confirm('Hapus semua data antrean yang tersimpan di browser ini?')){patients=[];currentId=null;savePatients();render();showToast('Data antrean telah direset.');}
+});
+render();
+</script>
+</body>
+</html>
